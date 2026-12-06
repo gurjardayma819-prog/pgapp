@@ -1,0 +1,485 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function hasVerifiedEmail() {
+      return isSignedIn() &&
+             request.auth.token.email is string &&
+             request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (hasVerifiedEmail() && request.auth.token.email.lower() == 'mylaptop9468@gmail.com')
+      );
+    }
+
+    function matchesStudent(data) {
+      return isSignedIn() && (
+        (data.studentUid is string && data.studentUid == request.auth.uid) ||
+        (hasVerifiedEmail() && data.studentEmail is string && data.studentEmail == request.auth.token.email.lower())
+      );
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['adminUid', 'email', 'displayName', 'grantedBy', 'createdAt']) &&
+             data.keys().hasOnly(['adminUid', 'email', 'displayName', 'grantedBy', 'createdAt']) &&
+             data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['userId', 'displayName', 'email', 'role', 'accountStatus', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'displayName', 'email', 'phone', 'role', 'accountStatus', 'createdAt', 'updatedAt']) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 20)) &&
+             data.role in ['ADMIN', 'STUDENT'] &&
+             data.accountStatus in ['ACTIVE', 'SUSPENDED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPgTenant(data) {
+      return data.keys().hasAll([
+               'studentName', 'studentEmail', 'studentUid', 'fatherName', 'motherName',
+               'phone', 'parentPhone', 'permanentAddress', 'homeCityState', 'instituteOrCompany',
+               'aadhaarEncrypted', 'aadhaarLast4', 'aadhaarPhotoUri', 'passportPhotoUri',
+               'emergencyContact', 'roomNumber', 'bedLabel', 'joiningDate',
+               'monthlyRent', 'entryFee', 'entryFeePaid', 'dueDayOfMonth',
+               'residenceStatus', 'createdBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'studentName', 'studentEmail', 'studentUid', 'fatherName', 'motherName',
+               'phone', 'parentPhone', 'permanentAddress', 'homeCityState', 'instituteOrCompany',
+               'aadhaarEncrypted', 'aadhaarLast4', 'aadhaarPhotoUri', 'passportPhotoUri',
+               'emergencyContact', 'roomNumber', 'bedLabel', 'joiningDate',
+               'monthlyRent', 'entryFee', 'entryFeePaid', 'dueDayOfMonth',
+               'residenceStatus', 'createdBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 80 &&
+             data.studentEmail is string && data.studentEmail.size() >= 3 && data.studentEmail.size() <= 120 &&
+             data.studentUid is string && data.studentUid.size() <= 128 &&
+             data.fatherName is string && data.fatherName.size() <= 80 &&
+             data.motherName is string && data.motherName.size() <= 80 &&
+             data.phone is string && data.phone.size() <= 20 &&
+             data.parentPhone is string && data.parentPhone.size() <= 20 &&
+             data.permanentAddress is string && data.permanentAddress.size() <= 250 &&
+             data.homeCityState is string && data.homeCityState.size() <= 100 &&
+             data.instituteOrCompany is string && data.instituteOrCompany.size() <= 120 &&
+             data.aadhaarEncrypted is string && data.aadhaarEncrypted.size() <= 512 &&
+             data.aadhaarLast4 is string && data.aadhaarLast4.size() <= 8 &&
+             data.aadhaarPhotoUri is string && data.aadhaarPhotoUri.size() <= 350 &&
+             data.passportPhotoUri is string && data.passportPhotoUri.size() <= 350 &&
+             data.emergencyContact is string && data.emergencyContact.size() <= 80 &&
+             data.roomNumber is string && data.roomNumber.size() >= 1 && data.roomNumber.size() <= 20 &&
+             data.bedLabel is string && data.bedLabel.size() <= 20 &&
+             data.joiningDate is string && data.joiningDate.size() <= 20 &&
+             data.monthlyRent is int && data.monthlyRent >= 0 && data.monthlyRent <= 500000 &&
+             data.entryFee is int && data.entryFee >= 0 && data.entryFee <= 500000 &&
+             data.entryFeePaid is bool &&
+             data.dueDayOfMonth is int && data.dueDayOfMonth >= 1 && data.dueDayOfMonth <= 28 &&
+             data.residenceStatus in ['ACTIVE', 'NOTICE', 'VACATED'] &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFeeRecord(data) {
+      return data.keys().hasAll([
+               'tenantId', 'studentName', 'studentEmail', 'studentUid', 'roomNumber',
+               'feeType', 'billingMonth', 'dueDate', 'amountDue', 'amountPaid',
+               'paymentStatus', 'paymentMethod', 'transactionRef', 'notes',
+               'recordedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'tenantId', 'studentName', 'studentEmail', 'studentUid', 'roomNumber',
+               'feeType', 'billingMonth', 'dueDate', 'amountDue', 'amountPaid',
+               'paymentStatus', 'paymentMethod', 'transactionRef', 'notes',
+               'recordedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.tenantId) &&
+             data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80 &&
+             data.studentEmail is string && data.studentEmail.size() >= 3 && data.studentEmail.size() <= 120 &&
+             data.studentUid is string && data.studentUid.size() <= 128 &&
+             data.roomNumber is string && data.roomNumber.size() >= 1 && data.roomNumber.size() <= 20 &&
+             data.feeType in ['ENTRY_FEE', 'MONTHLY_RENT'] &&
+             data.billingMonth is string && data.billingMonth.size() >= 4 && data.billingMonth.size() <= 20 &&
+             data.dueDate is string && data.dueDate.size() <= 20 &&
+             data.amountDue is int && data.amountDue >= 0 && data.amountDue <= 500000 &&
+             data.amountPaid is int && data.amountPaid >= 0 && data.amountPaid <= 500000 &&
+             data.paymentStatus in ['PAID', 'PARTIAL', 'PENDING', 'OVERDUE'] &&
+             data.paymentMethod in ['UPI', 'CARD', 'NETBANKING', 'CASH', 'NONE'] &&
+             data.transactionRef is string && data.transactionRef.size() <= 80 &&
+             data.notes is string && data.notes.size() <= 200 &&
+             data.recordedBy is string && data.recordedBy.size() >= 1 && data.recordedBy.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFeeNotification(data) {
+      return data.keys().hasAll([
+               'tenantId', 'studentEmail', 'studentUid', 'title', 'message',
+               'notificationType', 'billingMonth', 'amountDue', 'readFlag',
+               'createdBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'tenantId', 'studentEmail', 'studentUid', 'title', 'message',
+               'notificationType', 'billingMonth', 'amountDue', 'readFlag',
+               'createdBy', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.tenantId) &&
+             data.studentEmail is string && data.studentEmail.size() >= 3 && data.studentEmail.size() <= 120 &&
+             data.studentUid is string && data.studentUid.size() <= 128 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+             data.message is string && data.message.size() >= 2 && data.message.size() <= 400 &&
+             data.notificationType in ['ENTRY_FEE', 'MONTHLY_RENT', 'HOLIDAY', 'FOOD_MENU', 'EVENT', 'RULES', 'GENERAL'] &&
+             data.billingMonth is string && data.billingMonth.size() >= 4 && data.billingMonth.size() <= 20 &&
+             data.amountDue is int && data.amountDue >= 0 && data.amountDue <= 500000 &&
+             data.readFlag is bool &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPgAnnouncement(data) {
+      return data.keys().hasAll(['title', 'message', 'noticeType', 'createdBy', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['title', 'message', 'noticeType', 'createdBy', 'createdAt', 'updatedAt']) &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+             data.message is string && data.message.size() >= 2 && data.message.size() <= 500 &&
+             data.noticeType in ['HOLIDAY', 'FOOD_MENU', 'EVENT', 'RULES', 'GENERAL'] &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidComplaint(data) {
+      return data.keys().hasAll([
+               'tenantId', 'studentName', 'studentEmail', 'studentUid', 'roomNumber',
+               'category', 'description', 'photoUri', 'complaintStatus', 'adminReply',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'tenantId', 'studentName', 'studentEmail', 'studentUid', 'roomNumber',
+               'category', 'description', 'photoUri', 'complaintStatus', 'adminReply',
+               'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.tenantId) &&
+             data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80 &&
+             data.studentEmail is string && data.studentEmail.size() >= 3 && data.studentEmail.size() <= 120 &&
+             data.studentUid is string && data.studentUid.size() <= 128 &&
+             data.roomNumber is string && data.roomNumber.size() >= 1 && data.roomNumber.size() <= 20 &&
+             data.category in ['FOOD', 'WATER', 'ELECTRICITY', 'CLEANING', 'WIFI', 'ROOM', 'OTHER'] &&
+             data.description is string && data.description.size() >= 3 && data.description.size() <= 500 &&
+             data.photoUri is string && data.photoUri.size() <= 350 &&
+             data.complaintStatus in ['PENDING', 'IN_PROGRESS', 'RESOLVED'] &&
+             data.adminReply is string && data.adminReply.size() <= 400 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFoodMenuDay(data) {
+      return data.keys().hasAll(['dayOfWeek', 'breakfast', 'lunch', 'snacks', 'dinner', 'updatedBy', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['dayOfWeek', 'breakfast', 'lunch', 'snacks', 'dinner', 'updatedBy', 'createdAt', 'updatedAt']) &&
+             data.dayOfWeek is string && data.dayOfWeek.size() >= 3 && data.dayOfWeek.size() <= 20 &&
+             data.breakfast is string && data.breakfast.size() <= 200 &&
+             data.lunch is string && data.lunch.size() <= 200 &&
+             data.snacks is string && data.snacks.size() <= 200 &&
+             data.dinner is string && data.dinner.size() <= 200 &&
+             data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLeaveRequest(data) {
+      return data.keys().hasAll([
+               'tenantId', 'studentName', 'studentEmail', 'studentUid', 'roomNumber',
+               'fromDate', 'toDate', 'reason', 'approvalStatus', 'adminNote',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'tenantId', 'studentName', 'studentEmail', 'studentUid', 'roomNumber',
+               'fromDate', 'toDate', 'reason', 'approvalStatus', 'adminNote',
+               'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.tenantId) &&
+             data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80 &&
+             data.studentEmail is string && data.studentEmail.size() >= 3 && data.studentEmail.size() <= 120 &&
+             data.studentUid is string && data.studentUid.size() <= 128 &&
+             data.roomNumber is string && data.roomNumber.size() >= 1 && data.roomNumber.size() <= 20 &&
+             data.fromDate is string && data.fromDate.size() >= 4 && data.fromDate.size() <= 20 &&
+             data.toDate is string && data.toDate.size() >= 4 && data.toDate.size() <= 20 &&
+             data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 300 &&
+             data.approvalStatus in ['PENDING', 'APPROVED', 'REJECTED'] &&
+             data.adminNote is string && data.adminNote.size() <= 200 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPgSettings(data) {
+      return data.keys().hasAll([
+               'pgName', 'pgAddress', 'wardenName', 'wardenPhone', 'upiId',
+               'totalRooms', 'defaultMonthlyRent', 'defaultEntryFee', 'pgRulesText',
+               'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'pgName', 'pgAddress', 'wardenName', 'wardenPhone', 'upiId',
+               'totalRooms', 'defaultMonthlyRent', 'defaultEntryFee', 'pgRulesText',
+               'updatedBy', 'createdAt', 'updatedAt'
+             ]) &&
+             data.pgName is string && data.pgName.size() >= 2 && data.pgName.size() <= 80 &&
+             data.pgAddress is string && data.pgAddress.size() <= 200 &&
+             data.wardenName is string && data.wardenName.size() <= 80 &&
+             data.wardenPhone is string && data.wardenPhone.size() <= 20 &&
+             data.upiId is string && data.upiId.size() <= 80 &&
+             data.totalRooms is int && data.totalRooms >= 1 && data.totalRooms <= 500 &&
+             data.defaultMonthlyRent is int && data.defaultMonthlyRent >= 0 && data.defaultMonthlyRent <= 500000 &&
+             data.defaultEntryFee is int && data.defaultEntryFee >= 0 && data.defaultEntryFee <= 500000 &&
+             data.pgRulesText is string && data.pgRulesText.size() <= 1500 &&
+             data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAdminLog(data) {
+      return data.keys().hasAll(['adminUid', 'adminEmail', 'action', 'targetSummary', 'createdAt']) &&
+             data.keys().hasOnly(['adminUid', 'adminEmail', 'action', 'targetSummary', 'createdAt']) &&
+             data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             data.adminEmail is string && data.adminEmail.size() >= 3 && data.adminEmail.size() <= 120 &&
+             data.action is string && data.action.size() >= 2 && data.action.size() <= 80 &&
+             data.targetSummary is string && data.targetSummary.size() >= 2 && data.targetSummary.size() <= 250 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // --- COLLECTION RULES ---
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(adminId) && isValidAdminUser(incoming()) && incoming().adminUid == adminId;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(adminId);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserAccount(incoming()) && (
+                         isAdmin() ||
+                         (
+                           request.auth.uid == userId &&
+                           incoming().userId == request.auth.uid &&
+                           hasVerifiedEmail() &&
+                           incoming().email == request.auth.token.email.lower() &&
+                           incoming().role == 'STUDENT' &&
+                           incoming().accountStatus == 'ACTIVE'
+                         )
+                       );
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserAccount(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (
+                           request.auth.uid == userId &&
+                           incoming().role == existing().role &&
+                           incoming().accountStatus == existing().accountStatus &&
+                           incoming().email == existing().email &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'updatedAt'])
+                         )
+                       );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /tenants/{tenantId} {
+      allow get: if isSignedIn() && isValidId(tenantId) && (isAdmin() || matchesStudent(existing()));
+      allow list: if isAdmin() || matchesStudent(resource.data);
+      allow create: if isSignedIn() &&
+                       isValidId(tenantId) &&
+                       isValidPgTenant(incoming()) && (
+                         (isAdmin() && incoming().createdBy == request.auth.uid) ||
+                         (
+                           hasVerifiedEmail() &&
+                           incoming().createdBy == request.auth.uid &&
+                           incoming().studentUid == request.auth.uid &&
+                           incoming().studentEmail == request.auth.token.email.lower() &&
+                           incoming().entryFeePaid == false &&
+                           incoming().residenceStatus == 'ACTIVE'
+                         )
+                       );
+      allow update: if isSignedIn() &&
+                       isValidId(tenantId) &&
+                       isValidPgTenant(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (
+                           matchesStudent(existing()) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'studentName', 'fatherName', 'motherName', 'phone', 'parentPhone',
+                             'permanentAddress', 'homeCityState', 'instituteOrCompany',
+                             'aadhaarEncrypted', 'aadhaarLast4', 'aadhaarPhotoUri', 'passportPhotoUri',
+                             'emergencyContact', 'studentUid', 'updatedAt'
+                           ])
+                         )
+                       );
+      allow delete: if isAdmin() && isValidId(tenantId);
+    }
+
+    match /fee_records/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (isAdmin() || matchesStudent(existing()));
+      allow list: if isAdmin() || matchesStudent(resource.data);
+      allow create: if isAdmin() &&
+                       isValidId(recordId) &&
+                       isValidFeeRecord(incoming()) &&
+                       incoming().recordedBy == request.auth.uid &&
+                       exists(/databases/$(database)/documents/tenants/$(incoming().tenantId));
+      allow update: if isSignedIn() &&
+                       isValidId(recordId) &&
+                       isValidFeeRecord(incoming()) &&
+                       incoming().tenantId == existing().tenantId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (
+                           matchesStudent(existing()) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'transactionRef', 'paymentMethod', 'notes', 'updatedAt'
+                           ])
+                         )
+                       );
+      allow delete: if isAdmin() && isValidId(recordId);
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && (isAdmin() || matchesStudent(existing()));
+      allow list: if isAdmin() || matchesStudent(resource.data);
+      allow create: if isSignedIn() &&
+                       isValidId(notificationId) &&
+                       isValidFeeNotification(incoming()) &&
+                       exists(/databases/$(database)/documents/tenants/$(incoming().tenantId)) && (
+                         isAdmin() ||
+                         (
+                           hasVerifiedEmail() &&
+                           incoming().createdBy == request.auth.uid &&
+                           incoming().studentEmail == request.auth.token.email.lower() &&
+                           incoming().readFlag == false &&
+                           get(/databases/$(database)/documents/tenants/$(incoming().tenantId)).data.studentEmail == request.auth.token.email.lower()
+                         )
+                       );
+      allow update: if isSignedIn() &&
+                       isValidId(notificationId) &&
+                       isValidFeeNotification(incoming()) &&
+                       incoming().tenantId == existing().tenantId &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (
+                           matchesStudent(existing()) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['readFlag', 'updatedAt'])
+                         )
+                       );
+      allow delete: if isAdmin() && isValidId(notificationId);
+    }
+
+    match /pg_announcements/{announcementId} {
+      allow get, list: if isSignedIn();
+      allow create: if isAdmin() && isValidId(announcementId) && isValidPgAnnouncement(incoming());
+      allow update: if isAdmin() && isValidId(announcementId) && isValidPgAnnouncement(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+
+    match /complaints/{complaintId} {
+      allow get: if isSignedIn() && isValidId(complaintId) && (isAdmin() || matchesStudent(existing()));
+      allow list: if isAdmin() || matchesStudent(resource.data);
+      allow create: if isSignedIn() &&
+                       isValidId(complaintId) &&
+                       isValidComplaint(incoming()) &&
+                       exists(/databases/$(database)/documents/tenants/$(incoming().tenantId)) && (
+                         isAdmin() ||
+                         (
+                           hasVerifiedEmail() &&
+                           incoming().studentUid == request.auth.uid &&
+                           incoming().studentEmail == request.auth.token.email.lower() &&
+                           incoming().complaintStatus == 'PENDING' &&
+                           incoming().adminReply == ''
+                         )
+                       );
+      allow update: if isAdmin() &&
+                       isValidId(complaintId) &&
+                       isValidComplaint(incoming()) &&
+                       incoming().tenantId == existing().tenantId &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(complaintId);
+    }
+
+    match /food_menu/{dayKey} {
+      allow get, list: if isSignedIn();
+      allow create: if isAdmin() && isValidId(dayKey) && isValidFoodMenuDay(incoming());
+      allow update: if isAdmin() && isValidId(dayKey) && isValidFoodMenuDay(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(dayKey);
+    }
+
+    match /leave_requests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && (isAdmin() || matchesStudent(existing()));
+      allow list: if isAdmin() || matchesStudent(resource.data);
+      allow create: if isSignedIn() &&
+                       isValidId(requestId) &&
+                       isValidLeaveRequest(incoming()) &&
+                       exists(/databases/$(database)/documents/tenants/$(incoming().tenantId)) && (
+                         isAdmin() ||
+                         (
+                           hasVerifiedEmail() &&
+                           incoming().studentUid == request.auth.uid &&
+                           incoming().studentEmail == request.auth.token.email.lower() &&
+                           incoming().approvalStatus == 'PENDING' &&
+                           incoming().adminNote == ''
+                         )
+                       );
+      allow update: if isAdmin() &&
+                       isValidId(requestId) &&
+                       isValidLeaveRequest(incoming()) &&
+                       incoming().tenantId == existing().tenantId &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    match /pg_settings/{settingId} {
+      allow get, list: if isSignedIn();
+      allow create: if isAdmin() && isValidId(settingId) && isValidPgSettings(incoming());
+      allow update: if isAdmin() && isValidId(settingId) && isValidPgSettings(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    match /admin_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) && isValidAdminLog(incoming()) && incoming().adminUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+  }
+}

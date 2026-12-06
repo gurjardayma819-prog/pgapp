@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Divyanshi Girls PG</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="admin_panel_title">Admin Panel</string>
+    <string name="student_portal_title">Student Portal</string>
+    <string name="notification_channel_name">Divyanshi PG Fee &amp; Notice Alerts</string>
+    <string name="notification_channel_desc">Monthly fees due reminders, food menu updates, and PG announcements.</string>
+</resources>

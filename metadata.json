@@ -1,0 +1,6 @@
+{
+  "name": "Divyanshi Girls PG",
+  "description": "Complete Girls PG management app with Student Portal & Admin Panel, encrypted KYC profiles, fees & UPI tracking, PDF receipts, complaints, food menu, leave requests, and realtime notifications.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

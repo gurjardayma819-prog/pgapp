@@ -1,0 +1,256 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized PG administrator account.",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "grantedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminUid", "email", "displayName", "grantedBy", "createdAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Signed-in application user profile for User Management and role gating.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN", "STUDENT"] },
+        "accountStatus": { "type": "string", "enum": ["ACTIVE", "SUSPENDED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "email", "role", "accountStatus", "createdAt", "updatedAt"]
+    },
+    "PgTenant": {
+      "title": "PgTenant",
+      "description": "Girls PG student profile, KYC details, encrypted Aadhaar, room & fee settings.",
+      "type": "object",
+      "properties": {
+        "studentName": { "type": "string" },
+        "studentEmail": { "type": "string" },
+        "studentUid": { "type": "string" },
+        "fatherName": { "type": "string" },
+        "motherName": { "type": "string" },
+        "phone": { "type": "string" },
+        "parentPhone": { "type": "string" },
+        "permanentAddress": { "type": "string" },
+        "homeCityState": { "type": "string" },
+        "instituteOrCompany": { "type": "string" },
+        "aadhaarEncrypted": { "type": "string" },
+        "aadhaarLast4": { "type": "string" },
+        "aadhaarPhotoUri": { "type": "string" },
+        "passportPhotoUri": { "type": "string" },
+        "emergencyContact": { "type": "string" },
+        "roomNumber": { "type": "string" },
+        "bedLabel": { "type": "string" },
+        "joiningDate": { "type": "string" },
+        "monthlyRent": { "type": "integer" },
+        "entryFee": { "type": "integer" },
+        "entryFeePaid": { "type": "boolean" },
+        "dueDayOfMonth": { "type": "integer" },
+        "residenceStatus": { "type": "string", "enum": ["ACTIVE", "NOTICE", "VACATED"] },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "studentName", "studentEmail", "studentUid", "fatherName", "motherName",
+        "phone", "parentPhone", "permanentAddress", "homeCityState", "instituteOrCompany",
+        "aadhaarEncrypted", "aadhaarLast4", "aadhaarPhotoUri", "passportPhotoUri",
+        "emergencyContact", "roomNumber", "bedLabel", "joiningDate",
+        "monthlyRent", "entryFee", "entryFeePaid", "dueDayOfMonth",
+        "residenceStatus", "createdBy", "createdAt", "updatedAt"
+      ]
+    },
+    "FeeRecord": {
+      "title": "FeeRecord",
+      "description": "Monthly rent and entry fee ledger with UPI transaction reference.",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "studentEmail": { "type": "string" },
+        "studentUid": { "type": "string" },
+        "roomNumber": { "type": "string" },
+        "feeType": { "type": "string", "enum": ["ENTRY_FEE", "MONTHLY_RENT"] },
+        "billingMonth": { "type": "string" },
+        "dueDate": { "type": "string" },
+        "amountDue": { "type": "integer" },
+        "amountPaid": { "type": "integer" },
+        "paymentStatus": { "type": "string", "enum": ["PAID", "PARTIAL", "PENDING", "OVERDUE"] },
+        "paymentMethod": { "type": "string", "enum": ["UPI", "CARD", "NETBANKING", "CASH", "NONE"] },
+        "transactionRef": { "type": "string" },
+        "notes": { "type": "string" },
+        "recordedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "tenantId", "studentName", "studentEmail", "studentUid", "roomNumber",
+        "feeType", "billingMonth", "dueDate", "amountDue", "amountPaid",
+        "paymentStatus", "paymentMethod", "transactionRef", "notes",
+        "recordedBy", "createdAt", "updatedAt"
+      ]
+    },
+    "FeeNotification": {
+      "title": "FeeNotification",
+      "description": "Per-student realtime fee reminder and targeted alert.",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string" },
+        "studentEmail": { "type": "string" },
+        "studentUid": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "notificationType": { "type": "string", "enum": ["ENTRY_FEE", "MONTHLY_RENT", "HOLIDAY", "FOOD_MENU", "EVENT", "RULES", "GENERAL"] },
+        "billingMonth": { "type": "string" },
+        "amountDue": { "type": "integer" },
+        "readFlag": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "tenantId", "studentEmail", "studentUid", "title", "message",
+        "notificationType", "billingMonth", "amountDue", "readFlag",
+        "createdBy", "createdAt", "updatedAt"
+      ]
+    },
+    "PgAnnouncement": {
+      "title": "PgAnnouncement",
+      "description": "PG-wide realtime announcements (Holiday, Food Menu, Event, Rules).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "noticeType": { "type": "string", "enum": ["HOLIDAY", "FOOD_MENU", "EVENT", "RULES", "GENERAL"] },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "noticeType", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Complaint": {
+      "title": "Complaint",
+      "description": "Student PG complaint with category, photo URI, status, and admin reply.",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "studentEmail": { "type": "string" },
+        "studentUid": { "type": "string" },
+        "roomNumber": { "type": "string" },
+        "category": { "type": "string", "enum": ["FOOD", "WATER", "ELECTRICITY", "CLEANING", "WIFI", "ROOM", "OTHER"] },
+        "description": { "type": "string" },
+        "photoUri": { "type": "string" },
+        "complaintStatus": { "type": "string", "enum": ["PENDING", "IN_PROGRESS", "RESOLVED"] },
+        "adminReply": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "tenantId", "studentName", "studentEmail", "studentUid", "roomNumber",
+        "category", "description", "photoUri", "complaintStatus", "adminReply",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "FoodMenuDay": {
+      "title": "FoodMenuDay",
+      "description": "Daily food menu (Breakfast, Lunch, Snacks, Dinner) managed by Admin.",
+      "type": "object",
+      "properties": {
+        "dayOfWeek": { "type": "string" },
+        "breakfast": { "type": "string" },
+        "lunch": { "type": "string" },
+        "snacks": { "type": "string" },
+        "dinner": { "type": "string" },
+        "updatedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dayOfWeek", "breakfast", "lunch", "snacks", "dinner", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "LeaveRequest": {
+      "title": "LeaveRequest",
+      "description": "Student outing or home leave request with approval status.",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "studentEmail": { "type": "string" },
+        "studentUid": { "type": "string" },
+        "roomNumber": { "type": "string" },
+        "fromDate": { "type": "string" },
+        "toDate": { "type": "string" },
+        "reason": { "type": "string" },
+        "approvalStatus": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "adminNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "tenantId", "studentName", "studentEmail", "studentUid", "roomNumber",
+        "fromDate", "toDate", "reason", "approvalStatus", "adminNote",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "PgSettings": {
+      "title": "PgSettings",
+      "description": "PG configuration, rules, warden contact, rooms count, and UPI ID.",
+      "type": "object",
+      "properties": {
+        "pgName": { "type": "string" },
+        "pgAddress": { "type": "string" },
+        "wardenName": { "type": "string" },
+        "wardenPhone": { "type": "string" },
+        "upiId": { "type": "string" },
+        "totalRooms": { "type": "integer" },
+        "defaultMonthlyRent": { "type": "integer" },
+        "defaultEntryFee": { "type": "integer" },
+        "pgRulesText": { "type": "string" },
+        "updatedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "pgName", "pgAddress", "wardenName", "wardenPhone", "upiId",
+        "totalRooms", "defaultMonthlyRent", "defaultEntryFee", "pgRulesText",
+        "updatedBy", "createdAt", "updatedAt"
+      ]
+    },
+    "AdminLog": {
+      "title": "AdminLog",
+      "description": "Immutable admin action audit log.",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string" },
+        "adminEmail": { "type": "string" },
+        "action": { "type": "string" },
+        "targetSummary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminUid", "adminEmail", "action", "targetSummary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": { "schema": { "$ref": "#/entities/AdminUser" }, "description": "PG Admins" },
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserAccount" }, "description": "User accounts" },
+    "/tenants/{tenantId}": { "schema": { "$ref": "#/entities/PgTenant" }, "description": "Student KYC & room records" },
+    "/fee_records/{recordId}": { "schema": { "$ref": "#/entities/FeeRecord" }, "description": "Fee ledger" },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/FeeNotification" }, "description": "Student notifications" },
+    "/pg_announcements/{announcementId}": { "schema": { "$ref": "#/entities/PgAnnouncement" }, "description": "PG-wide notices" },
+    "/complaints/{complaintId}": { "schema": { "$ref": "#/entities/Complaint" }, "description": "Student complaints" },
+    "/food_menu/{dayKey}": { "schema": { "$ref": "#/entities/FoodMenuDay" }, "description": "Weekly food menu" },
+    "/leave_requests/{requestId}": { "schema": { "$ref": "#/entities/LeaveRequest" }, "description": "Leave requests" },
+    "/pg_settings/{settingId}": { "schema": { "$ref": "#/entities/PgSettings" }, "description": "PG config & rules" },
+    "/admin_logs/{logId}": { "schema": { "$ref": "#/entities/AdminLog" }, "description": "Admin audit trail" }
+  }
+}
