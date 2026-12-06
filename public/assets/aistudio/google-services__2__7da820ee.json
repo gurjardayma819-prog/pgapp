@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "948113563259",
+    "project_id": "divyanshigirls-pg",
+    "storage_bucket": "divyanshigirls-pg.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:948113563259:android:bbb27a3a607ae103b90cde",
+        "android_client_info": {
+          "package_name": "com.bhole.divyanshigirlspg"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDwgSn53xxhbeRNQpWakQbWMDh3RZx_f60"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
