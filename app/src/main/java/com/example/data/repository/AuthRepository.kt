@@ -2,12 +2,17 @@ package com.example.data.repository
 
 import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import com.example.R
 import com.example.data.model.AccountStatus
 import com.example.data.model.UserAccount
@@ -23,6 +28,7 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.OAuthProvider
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
@@ -36,10 +42,32 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import java.security.MessageDigest
 
 object AuthHelper {
     private const val TAG = "Auth"
     const val BOOTSTRAP_ADMIN_EMAIL = "mylaptop9468@gmail.com"
+
+    private fun findActivity(context: Context): Activity? =
+        generateSequence(context) { (it as? ContextWrapper)?.baseContext }
+            .filterIsInstance<Activity>()
+            .firstOrNull()
+
+    @Suppress("DEPRECATION")
+    private fun getAppSha1(context: Context): String? = runCatching {
+        val pkgInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+        } else {
+            context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
+        }
+        val sig = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pkgInfo.signingInfo?.apkContentsSigners?.firstOrNull()
+        } else {
+            pkgInfo.signatures?.firstOrNull()
+        } ?: return@runCatching null
+        val digest = MessageDigest.getInstance("SHA-1").digest(sig.toByteArray())
+        digest.joinToString(":") { "%02X".format(it) }
+    }.getOrNull()
 
     fun authStateFlow(auth: FirebaseAuth = Firebase.auth): Flow<FirebaseUser?> = callbackFlow {
         val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
@@ -77,7 +105,8 @@ object AuthHelper {
 
         scope.launch {
             try {
-                val cred = credentialManager.getCredential(context, request).credential
+                val activity = findActivity(context) ?: context
+                val cred = credentialManager.getCredential(activity, request).credential
                 if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                     val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
                     Firebase.auth.signInWithCredential(
@@ -107,19 +136,40 @@ object AuthHelper {
             onAuthError("Google Sign-In configuration missing: default_web_client_id not found")
             return
         }
-        val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
-        val request = GetCredentialRequest.Builder()
-            .addCredentialOption(signInOption)
-            .build()
+
+        val activityContext = findActivity(context)
+        if (activityContext == null) {
+            onAuthError("Activity context is required for interactive Google Sign-In")
+            return
+        }
 
         scope.launch {
             try {
-                val activityContext = context as? Activity
-                    ?: run {
-                        onAuthError("Activity context is required for interactive Google Sign-In")
-                        return@launch
-                    }
-                val cred = credentialManager.getCredential(activityContext, request).credential
+                // 1. Primary: Credential Manager GetSignInWithGoogleOption
+                val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
+                val primaryRequest = GetCredentialRequest.Builder()
+                    .addCredentialOption(signInOption)
+                    .build()
+
+                val credentialResult = try {
+                    credentialManager.getCredential(activityContext, primaryRequest)
+                } catch (cancel: GetCredentialCancellationException) {
+                    throw cancel
+                } catch (primaryErr: GetCredentialException) {
+                    Log.w(TAG, "Primary GetSignInWithGoogleOption failed (${primaryErr::class.java.simpleName}), trying GetGoogleIdOption", primaryErr)
+                    // 2. Fallback: GetGoogleIdOption showing all Google accounts on device
+                    val fallbackOption = GetGoogleIdOption.Builder()
+                        .setFilterByAuthorizedAccounts(false)
+                        .setServerClientId(clientId)
+                        .setAutoSelectEnabled(false)
+                        .build()
+                    val fallbackRequest = GetCredentialRequest.Builder()
+                        .addCredentialOption(fallbackOption)
+                        .build()
+                    credentialManager.getCredential(activityContext, fallbackRequest)
+                }
+
+                val cred = credentialResult.credential
                 if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                     val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
                     Firebase.auth.signInWithCredential(
@@ -132,10 +182,49 @@ object AuthHelper {
             } catch (e: GetCredentialCancellationException) {
                 Log.w(TAG, "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
                 onAuthCancelled()
+            } catch (e: NoCredentialException) {
+                Log.w(TAG, "CredentialManager NoCredentialException, trying Firebase Google OAuth browser flow", e)
+                tryFirebaseWebOAuthFallback(activityContext, e, onAuthSuccess, onAuthError)
+            } catch (e: GetCredentialException) {
+                Log.w(TAG, "CredentialManager error (${e::class.java.simpleName}: ${e.message}), trying Firebase Google OAuth browser flow", e)
+                tryFirebaseWebOAuthFallback(activityContext, e, onAuthSuccess, onAuthError)
             } catch (e: Exception) {
                 Log.e(TAG, "Google Sign-In failed", e)
-                onAuthError(e.localizedMessage ?: "Sign in failed")
+                val sha1 = getAppSha1(activityContext)
+                val baseMsg = e.localizedMessage ?: "Sign in failed"
+                val detail = if (sha1 != null) "$baseMsg\n(App SHA-1: $sha1)" else baseMsg
+                onAuthError(detail)
             }
+        }
+    }
+
+    private suspend fun tryFirebaseWebOAuthFallback(
+        activity: Activity,
+        originalError: Exception,
+        onAuthSuccess: () -> Unit,
+        onAuthError: (String) -> Unit
+    ) {
+        try {
+            val provider = OAuthProvider.newBuilder("google.com")
+                .addCustomParameter("prompt", "select_account")
+                .build()
+            val pending = Firebase.auth.pendingAuthResult
+            if (pending != null) {
+                pending.await()
+            } else {
+                Firebase.auth.startActivityForSignInWithProvider(activity, provider).await()
+            }
+            onAuthSuccess()
+        } catch (fallbackErr: Exception) {
+            Log.e(TAG, "Google OAuth fallback also failed", fallbackErr)
+            val sha1 = getAppSha1(activity)
+            val msg = fallbackErr.localizedMessage ?: originalError.localizedMessage ?: "Google Sign-In failed"
+            val hint = if (sha1 != null) {
+                "$msg\n\nPhone par Google account add karein ya Firebase me APK SHA-1 check karein: $sha1"
+            } else {
+                msg
+            }
+            onAuthError(hint)
         }
     }
 
